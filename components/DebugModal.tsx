@@ -43,25 +43,25 @@ const DebugModal: React.FC<DebugModalProps> = ({ isOpen, onClose, imageUrl, prom
         <button 
           onClick={onClose}
           className="absolute top-4 right-4 text-zinc-500 hover:text-zinc-800 transition-colors z-10"
-          aria-label="Close modal"
+          aria-label="Cerrar modal"
         >
           <CloseIcon />
         </button>
         <div className="text-center mb-4 flex-shrink-0">
-          <h2 className="text-2xl font-extrabold text-zinc-800">Debug View</h2>
+          <h2 className="text-2xl font-extrabold text-zinc-800">Vista de Depuración</h2>
         </div>
         
         <div className="flex flex-col gap-4 overflow-y-auto">
           <div>
-            <p className="text-zinc-600 mb-2">This is the image sent to the AI, with a red marker indicating the placement.</p>
+            <p className="text-zinc-600 mb-2">Esta es la imagen enviada a la IA, con un marcador rojo indicando la ubicación.</p>
             <div className="rounded-lg overflow-hidden bg-zinc-100">
-                <img src={imageUrl} alt="Debug view of marked scene" className="w-full h-full object-contain" />
+                <img src={imageUrl} alt="Vista de depuración de escena marcada" className="w-full h-full object-contain" />
             </div>
           </div>
           
           {prompt && (
             <div>
-                <h3 className="text-lg font-bold text-zinc-800 mb-2">Final Prompt to Image Model</h3>
+                <h3 className="text-lg font-bold text-zinc-800 mb-2">Prompt Final al Modelo de Imagen</h3>
                 <pre className="bg-zinc-100 text-zinc-700 p-4 rounded-lg text-xs whitespace-pre-wrap">
                     <code>{prompt}</code>
                 </pre>

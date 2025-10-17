@@ -77,7 +77,7 @@ const ProductSelector: React.FC<ProductSelectorProps> = ({ products, onSelect, o
                     onClick={() => scroll('left')}
                     disabled={!canScrollLeft}
                     className="absolute -left-4 z-10 p-2 bg-white rounded-full shadow-md hover:bg-zinc-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    aria-label="Scroll left"
+                    aria-label="Desplazar izquierda"
                 >
                     <ArrowLeftIcon />
                 </button>
@@ -99,7 +99,7 @@ const ProductSelector: React.FC<ProductSelectorProps> = ({ products, onSelect, o
                     onClick={() => scroll('right')}
                     disabled={!canScrollRight}
                     className="absolute -right-4 z-10 p-2 bg-white rounded-full shadow-md hover:bg-zinc-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                    aria-label="Scroll right"
+                    aria-label="Desplazar derecha"
                 >
                     <ArrowRightIcon />
                 </button>
@@ -109,7 +109,7 @@ const ProductSelector: React.FC<ProductSelectorProps> = ({ products, onSelect, o
                     onClick={onAddOwnProductClick}
                     className="bg-zinc-100 hover:bg-zinc-200 text-zinc-800 font-bold py-2 px-6 rounded-lg text-md transition-colors border border-zinc-300 shadow-sm"
                 >
-                    Add Your Own Product!
+                    ¡Agregá tu Propio Producto!
                 </button>
             </div>
         </div>

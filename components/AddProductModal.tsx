@@ -47,12 +47,12 @@ const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClose, onFi
         <button 
           onClick={onClose}
           className="absolute top-4 right-4 text-zinc-500 hover:text-zinc-800 transition-colors"
-          aria-label="Close modal"
+          aria-label="Cerrar modal"
         >
           <CloseIcon />
         </button>
         <div className="text-center">
-          <h2 className="text-2xl font-extrabold mb-4 text-zinc-800">Add Your Own Product</h2>
+          <h2 className="text-2xl font-extrabold mb-4 text-zinc-800">Agregá tu Propio Producto</h2>
         </div>
         <ImageUploader id="custom-product-uploader" onFileSelect={onFileSelect} imageUrl={null} />
       </div>

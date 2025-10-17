@@ -31,7 +31,7 @@ export async function fetchProductBySKU(sku: string): Promise<ProductData> {
     const product = (lampamacProducts as LampamacProduct[]).find(p => p.sku === sku);
     
     if (!product) {
-      throw new Error(`Product with SKU "${sku}" not found`);
+      throw new Error(`Producto con SKU "${sku}" no encontrado`);
     }
     
     // Convert to ProductData format
@@ -47,7 +47,7 @@ export async function fetchProductBySKU(sku: string): Promise<ProductData> {
     if (error instanceof Error) {
       throw error;
     }
-    throw new Error('An unexpected error occurred while fetching product data');
+    throw new Error('Ocurrió un error inesperado al obtener los datos del producto');
   }
 }
 
@@ -63,7 +63,7 @@ export async function imageUrlToFile(imageUrl: string, filename: string): Promis
     const response = await fetch(imageUrl);
     
     if (!response.ok) {
-      throw new Error(`Failed to fetch image: ${response.statusText}`);
+      throw new Error(`No se pudo obtener la imagen: ${response.statusText}`);
     }
     
     const blob = await response.blob();
@@ -72,7 +72,7 @@ export async function imageUrlToFile(imageUrl: string, filename: string): Promis
     if (error instanceof Error) {
       throw error;
     }
-    throw new Error('An unexpected error occurred while fetching image');
+    throw new Error('Ocurrió un error inesperado al obtener la imagen');
   }
 }
 

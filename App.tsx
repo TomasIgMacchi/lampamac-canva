@@ -37,21 +37,21 @@ const dataURLtoFile = (dataurl: string, filename: string): File => {
 }
 
 const loadingMessages = [
-    "Analyzing your product...",
-    "Surveying the scene...",
-    "Describing placement location with AI...",
-    "Crafting the perfect composition prompt...",
-    "Generating photorealistic options...",
-    "Assembling the final scene..."
+    "Analizando tu producto...",
+    "Examinando la escena...",
+    "Describiendo la ubicación con IA...",
+    "Creando el prompt perfecto...",
+    "Generando opciones fotorrealistas...",
+    "Ensamblando la escena final..."
 ];
 
 const removalMessages = [
-    "Analyzing the scene...",
-    "Identifying objects to remove...",
-    "Planning the removal process...",
-    "Generating background content...",
-    "Seamlessly integrating the changes...",
-    "Finalizing the edited scene..."
+    "Analizando la escena...",
+    "Identificando objetos a eliminar...",
+    "Planificando el proceso de eliminación...",
+    "Generando contenido de fondo...",
+    "Integrando los cambios perfectamente...",
+    "Finalizando la escena editada..."
 ];
 
 
@@ -59,6 +59,7 @@ const App: React.FC = () => {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [productImageFile, setProductImageFile] = useState<File | null>(null);
   const [sceneImage, setSceneImage] = useState<File | null>(null);
+  const [originalSceneImage, setOriginalSceneImage] = useState<File | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
@@ -88,24 +89,21 @@ const App: React.FC = () => {
   const sceneImageUrl = sceneImage ? URL.createObjectURL(sceneImage) : null;
   const productImageUrl = selectedProduct ? selectedProduct.imageUrl : null;
 
-  const handleProductImageUpload = useCallback((file: File) => {
-    // useEffect will handle cleaning up the previous blob URL
-    setError(null);
-    try {
-        const imageUrl = URL.createObjectURL(file);
-        const product: Product = {
-            id: Date.now(),
-            name: file.name,
-            imageUrl: imageUrl,
-        };
-        setProductImageFile(file);
-        setSelectedProduct(product);
-    } catch(err) {
-      const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
-      setError(`Could not load the product image. Details: ${errorMessage}`);
-      console.error(err);
-    }
+  const handleSceneImageUpload = useCallback((file: File) => {
+    setSceneImage(file);
+    setOriginalSceneImage(file); // Save the original image
+    setPersistedOrbPosition(null);
+    setDebugImageUrl(null);
+    setDebugPrompt(null);
+    setRemovalState({
+      isRemoving: false,
+      removalPosition: null,
+      removalDescription: null,
+      removalDebugUrl: null
+    });
+    setIsRemovalMode(false);
   }, []);
+
 
   const handleInstantStart = useCallback(async () => {
     setError(null);
@@ -117,7 +115,7 @@ const App: React.FC = () => {
       ]);
 
       if (!objectResponse.ok || !sceneResponse.ok) {
-        throw new Error('Failed to load default images');
+        throw new Error('No se pudieron cargar las imágenes por defecto');
       }
 
       // Convert to blobs then to File objects
@@ -131,17 +129,26 @@ const App: React.FC = () => {
 
       // Update state with the new files
       setSceneImage(sceneFile);
-      handleProductImageUpload(objectFile);
+      setOriginalSceneImage(sceneFile);
+      
+      // Create product object for the default image
+      const product: Product = {
+        id: Date.now(),
+        name: 'Lámpara de ejemplo',
+        imageUrl: URL.createObjectURL(objectFile),
+      };
+      setProductImageFile(objectFile);
+      setSelectedProduct(product);
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
-      setError(`Could not load default images. Details: ${errorMessage}`);
+      setError(`No se pudieron cargar las imágenes por defecto. Detalles: ${errorMessage}`);
       console.error(err);
     }
-  }, [handleProductImageUpload]);
+  }, []);
 
   const handleProductDrop = useCallback(async (position: {x: number, y: number}, relativePosition: { xPercent: number; yPercent: number; }) => {
     if (!productImageFile || !sceneImage || !selectedProduct) {
-      setError('An unexpected error occurred. Please try again.');
+      setError('Ocurrió un error inesperado. Por favor intentá de nuevo.');
       return;
     }
     setPersistedOrbPosition(position);
@@ -163,7 +170,7 @@ const App: React.FC = () => {
     } catch (err)
  {
       const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
-      setError(`Failed to generate the image. ${errorMessage}`);
+      setError(`No se pudo generar la imagen. ${errorMessage}`);
       console.error(err);
     } finally {
       setIsLoading(false);
@@ -173,7 +180,7 @@ const App: React.FC = () => {
 
   const handleObjectRemove = useCallback(async (position: {x: number, y: number}, relativePosition: { xPercent: number; yPercent: number; }) => {
     if (!sceneImage) {
-      setError('No scene image available for object removal.');
+      setError('No hay imagen de escena disponible para eliminar objetos.');
       return;
     }
 
@@ -204,7 +211,7 @@ const App: React.FC = () => {
 
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
-      setError(`Failed to remove object from scene. ${errorMessage}`);
+      setError(`No se pudo eliminar el objeto de la escena. ${errorMessage}`);
       console.error(err);
       setRemovalState(prev => ({
         ...prev,
@@ -219,6 +226,7 @@ const App: React.FC = () => {
     setSelectedProduct(null);
     setProductImageFile(null);
     setSceneImage(null);
+    setOriginalSceneImage(null);
     setError(null);
     setIsLoading(false);
     setPersistedOrbPosition(null);
@@ -233,17 +241,27 @@ const App: React.FC = () => {
     setIsRemovalMode(false);
   }, []);
 
-  const handleChangeProduct = useCallback(() => {
-    // Let useEffect handle URL revocation
-    setSelectedProduct(null);
-    setProductImageFile(null);
-    setPersistedOrbPosition(null);
-    setDebugImageUrl(null);
-    setDebugPrompt(null);
-  }, []);
+  const handleResetScene = useCallback(() => {
+    // Reset only the scene to its original state, keep the product
+    if (originalSceneImage) {
+      setSceneImage(originalSceneImage);
+      setPersistedOrbPosition(null);
+      setDebugImageUrl(null);
+      setDebugPrompt(null);
+      setRemovalState({
+        isRemoving: false,
+        removalPosition: null,
+        removalDescription: null,
+        removalDebugUrl: null
+      });
+      setIsRemovalMode(false);
+    }
+  }, [originalSceneImage]);
+
   
   const handleChangeScene = useCallback(() => {
     setSceneImage(null);
+    setOriginalSceneImage(null);
     setPersistedOrbPosition(null);
     setDebugImageUrl(null);
     setDebugPrompt(null);
@@ -306,7 +324,8 @@ const App: React.FC = () => {
       const sku = urlParams.get('sku');
       
       if (!sku) {
-        return; // No SKU provided, user will upload manually
+        setError('Por favor, proporcioná un SKU válido en la URL. Ejemplo: ?sku=FERROLUX-L-168N/T');
+        return; // No SKU provided
       }
 
       setIsLoadingProduct(true);
@@ -333,7 +352,7 @@ const App: React.FC = () => {
         setSelectedProduct(product);
       } catch (err) {
         const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
-        setError(`Failed to load product: ${errorMessage}`);
+        setError(`No se pudo cargar el producto: ${errorMessage}`);
         console.error('Error loading product from SKU:', err);
       } finally {
         setIsLoadingProduct(false);
@@ -436,14 +455,21 @@ const App: React.FC = () => {
     if (error) {
        return (
            <div className="text-center animate-fade-in bg-red-50 border border-red-200 p-8 rounded-lg max-w-2xl mx-auto">
-            <h2 className="text-3xl font-extrabold mb-4 text-red-800">An Error Occurred</h2>
+            <h2 className="text-3xl font-extrabold mb-4 text-red-800">Ocurrió un Error</h2>
             <p className="text-lg text-red-700 mb-6">{error}</p>
-            <button
-                onClick={handleReset}
-                className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition-colors"
-              >
-                Try Again
-            </button>
+            {error.includes('SKU') ? (
+              <div className="text-sm text-zinc-600">
+                <p>Para usar Lampamac, necesitás proporcionar un SKU válido en la URL.</p>
+                <p className="mt-2">Ejemplo: <code className="bg-zinc-100 px-2 py-1 rounded">http://localhost:3000/?sku=FERROLUX-L-168N/T</code></p>
+              </div>
+            ) : (
+              <button
+                  onClick={handleReset}
+                  className="bg-red-600 hover:bg-red-700 text-white font-bold py-3 px-8 rounded-lg text-lg transition-colors"
+                >
+                  Intentar de Nuevo
+              </button>
+            )}
           </div>
         );
     }
@@ -452,7 +478,7 @@ const App: React.FC = () => {
       return (
         <div className="text-center animate-fade-in">
           <Spinner />
-          <p className="text-xl mt-4 text-zinc-600">Loading product...</p>
+          <p className="text-xl mt-4 text-zinc-600">Cargando producto...</p>
         </div>
       );
     }
@@ -461,36 +487,59 @@ const App: React.FC = () => {
       return (
         <div className="w-full max-w-6xl mx-auto animate-fade-in">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+            {/* Product Column - Show if product is loaded */}
+            {productImageFile && selectedProduct ? (
+              <div className="flex flex-col">
+                <h2 className="text-2xl font-extrabold text-center mb-5 text-zinc-800">Producto de Lampamac</h2>
+                <div className="flex-grow flex items-center justify-center">
+                  <div className="w-full max-w-xs">
+                    <ObjectCard product={selectedProduct} isSelected={true} />
+                  </div>
+                </div>
+                <div className="text-center mt-4">
+                  <p className="text-sm text-zinc-500 font-medium">
+                    Producto cargado desde https://lampamac.com.ar/
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="flex flex-col">
+                <h2 className="text-2xl font-extrabold text-center mb-5 text-zinc-800">Producto de Lampamac</h2>
+                <div className="w-full aspect-video bg-zinc-100 border-2 border-dashed border-zinc-300 rounded-lg flex items-center justify-center">
+                  <div className="text-center text-zinc-500 p-4">
+                    <div className="text-4xl mb-2">🔍</div>
+                    <p>Esperando SKU...</p>
+                  </div>
+                </div>
+              </div>
+            )}
+            
+            {/* Scene Column */}
             <div className="flex flex-col">
-              <h2 className="text-2xl font-extrabold text-center mb-5 text-zinc-800">Upload Product</h2>
-              <ImageUploader 
-                id="product-uploader"
-                onFileSelect={handleProductImageUpload}
-                imageUrl={productImageUrl}
-              />
-            </div>
-            <div className="flex flex-col">
-              <h2 className="text-2xl font-extrabold text-center mb-5 text-zinc-800">Upload Scene</h2>
+              <h2 className="text-2xl font-extrabold text-center mb-5 text-zinc-800">Subí tu espacio o habitación</h2>
               <ImageUploader 
                 id="scene-uploader"
-                onFileSelect={setSceneImage}
+                onFileSelect={handleSceneImageUpload}
                 imageUrl={sceneImageUrl}
               />
             </div>
           </div>
           <div className="text-center mt-10 min-h-[4rem] flex flex-col justify-center items-center">
             <p className="text-zinc-500 animate-fade-in">
-              Upload a product image and a scene image to begin.
+              Mostranos dónde querés ver tu lámpara: living, dormitorio, cocina o exterior.
             </p>
             <p className="text-zinc-500 animate-fade-in mt-2">
-              Or click{' '}
+              Nuestra IA se encarga del resto. En segundos vas a ver una imagen realista de cómo quedaría tu lámpara de Lampamac en tu ambiente.
+            </p>
+            <p className="text-zinc-500 animate-fade-in mt-4">
+              O hacé clic{' '}
               <button
                 onClick={handleInstantStart}
                 className="font-bold text-blue-600 hover:text-blue-800 underline transition-colors"
               >
-                here
+                acá
               </button>
-              {' '}for an instant start.
+              {' '}para empezar al instante.
             </p>
           </div>
         </div>
@@ -502,7 +551,7 @@ const App: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
           {/* Product Column */}
           <div className="md:col-span-1 flex flex-col">
-            <h2 className="text-2xl font-extrabold text-center mb-5 text-zinc-800">Product</h2>
+            <h2 className="text-2xl font-extrabold text-center mb-5 text-zinc-800">Producto</h2>
             <div className="flex-grow flex items-center justify-center">
               <div 
                   draggable="true" 
@@ -518,23 +567,20 @@ const App: React.FC = () => {
             </div>
             <div className="text-center mt-4">
                <div className="h-5 flex items-center justify-center">
-                <button
-                    onClick={handleChangeProduct}
-                    className="text-sm text-blue-600 hover:text-blue-800 font-semibold"
-                >
-                    Change Product
-                </button>
+                <p className="text-sm text-zinc-500 font-medium">
+                    Producto de Lampamac
+                </p>
                </div>
             </div>
           </div>
           {/* Scene Column */}
           <div className="md:col-span-2 flex flex-col">
-            <h2 className="text-2xl font-extrabold text-center mb-5 text-zinc-800">Scene</h2>
+            <h2 className="text-2xl font-extrabold text-center mb-5 text-zinc-800">Escena</h2>
             <div className="flex-grow flex items-center justify-center">
               <ImageUploader 
                   ref={sceneImgRef}
                   id="scene-uploader" 
-                  onFileSelect={setSceneImage} 
+                  onFileSelect={handleSceneImageUpload} 
                   imageUrl={sceneImageUrl}
                   isDropZone={!!sceneImage && !isLoading && !removalState.isRemoving && !isRemovalMode}
                   onProductDrop={handleProductDrop}
@@ -562,18 +608,33 @@ const App: React.FC = () => {
                             : 'text-zinc-600 hover:text-zinc-800'
                         }`}
                     >
-                        {isRemovalMode ? 'Exit Removal Mode' : 'Remove Objects'}
+                        {isRemovalMode ? 'Salir del Modo Eliminación' : 'Eliminar Objetos'}
                     </button>
                     <button
                         onClick={handleChangeScene}
                         className="text-sm text-blue-600 hover:text-blue-800 font-semibold"
                     >
-                        Change Scene
+                        Cambiar Escena
                     </button>
                   </>
                 )}
               </div>
             </div>
+            
+            {/* Reset Scene Button - Show when scene has been modified */}
+            {sceneImage && (debugImageUrl || persistedOrbPosition) && !isLoading && !removalState.isRemoving && (
+              <div className="text-center mt-6">
+                <button
+                  onClick={handleResetScene}
+                  className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold py-3 px-8 rounded-lg text-lg transition-all transform hover:scale-105 shadow-lg flex items-center gap-2 mx-auto"
+                >
+                  🔄 Resetear Escena
+                </button>
+                <p className="text-xs text-zinc-500 mt-2">
+                  Volver a la escena original sin el producto
+                </p>
+              </div>
+            )}
           </div>
         </div>
         <div className="text-center mt-10 min-h-[8rem] flex flex-col justify-center items-center">
@@ -589,11 +650,11 @@ const App: React.FC = () => {
              </div>
            ) : isRemovalMode ? (
              <p className="text-red-500 animate-fade-in">
-                Click on any object in the scene to remove it.
+                Hacé clic en cualquier objeto de la escena para eliminarlo.
              </p>
            ) : (
              <p className="text-zinc-500 animate-fade-in">
-                Drag the product onto a location in the scene, or simply click where you want it.
+                Arrastrá el producto a una ubicación en la escena, o simplemente hacé clic donde lo querés.
              </p>
            )}
         </div>
@@ -602,17 +663,77 @@ const App: React.FC = () => {
   };
   
   return (
-    <div className="min-h-screen bg-white text-zinc-800 flex items-center justify-center p-4 md:p-8">
+    <div className="min-h-screen bg-white text-zinc-800">
       <TouchGhost 
         imageUrl={isTouchDragging ? productImageUrl : null} 
         position={touchGhostPosition}
       />
-      <div className="flex flex-col items-center gap-8 w-full">
+      <div className="flex flex-col items-center gap-8 w-full p-4 md:p-8">
         <Header />
         <main className="w-full">
           {renderContent()}
         </main>
+        
+        {/* Value Proposition Section */}
+        <section className="w-full max-w-6xl mx-auto mt-16 mb-16">
+          <div className="text-center mb-12">
+            <h2 className="text-4xl md:text-5xl font-bold text-zinc-800 mb-6">
+              Tomá decisiones inteligentes al decorar
+            </h2>
+            <p className="text-xl text-zinc-600 max-w-4xl mx-auto leading-relaxed">
+              Ver una lámpara de Lampamac en tu espacio cambia todo.
+              <br />
+              Con Lampamac podés probar diferentes modelos de nuestro catálogo sin instalar nada. Ideal para comparar opciones antes de comprar.
+            </p>
+          </div>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="text-center p-6 bg-zinc-50 rounded-lg">
+              <div className="text-3xl mb-3">✅</div>
+              <h3 className="font-semibold text-zinc-800 mb-2">Visualización realista e instantánea</h3>
+            </div>
+            <div className="text-center p-6 bg-zinc-50 rounded-lg">
+              <div className="text-3xl mb-3">✅</div>
+              <h3 className="font-semibold text-zinc-800 mb-2">Compatible con todos los productos de Lampamac</h3>
+            </div>
+            <div className="text-center p-6 bg-zinc-50 rounded-lg">
+              <div className="text-3xl mb-3">✅</div>
+              <h3 className="font-semibold text-zinc-800 mb-2">Ahorra tiempo y evita devoluciones</h3>
+            </div>
+            <div className="text-center p-6 bg-zinc-50 rounded-lg">
+              <div className="text-3xl mb-3">✅</div>
+              <h3 className="font-semibold text-zinc-800 mb-2">Ideal para diseñadores, arquitectos y amantes del diseño</h3>
+            </div>
+          </div>
+        </section>
+
+        {/* CTA Section */}
+        <section className="w-full max-w-4xl mx-auto text-center mb-16">
+          <div className="bg-gradient-to-r from-blue-50 to-green-50 rounded-2xl p-12">
+            <h2 className="text-4xl md:text-5xl font-bold text-zinc-800 mb-6">
+              Probá ahora y enamorate de tu próxima lámpara ✨
+            </h2>
+            <p className="text-xl text-zinc-600 mb-8 leading-relaxed">
+              Subí la foto de tu espacio y descubrí cómo la iluminación de Lampamac transforma tu ambiente.
+              <br />
+              ¡Experimentá con diferentes modelos de nuestro catálogo hasta encontrar el perfecto!
+            </p>
+            <button className="bg-gradient-to-r from-orange-500 to-red-500 hover:from-orange-600 hover:to-red-600 text-white font-bold py-4 px-12 rounded-lg text-xl transition-all transform hover:scale-105 shadow-lg">
+              🔥 Empezar ahora
+            </button>
+          </div>
+        </section>
+
+        {/* Footer */}
+        <footer className="w-full max-w-4xl mx-auto text-center py-8 border-t border-zinc-200">
+          <p className="text-zinc-500 text-sm">
+            Desarrollado por Lampamac — Innovando la forma en que elegís iluminación.
+            <br />
+            Hecho en Argentina 🇦🇷 con pasión por el diseño y la tecnología.
+          </p>
+        </footer>
       </div>
+      
       <DebugModal 
         isOpen={isDebugModalOpen} 
         onClose={() => setIsDebugModalOpen(false)}
@@ -623,7 +744,7 @@ const App: React.FC = () => {
         isOpen={!!removalState.removalDebugUrl && !removalState.isRemoving} 
         onClose={() => setRemovalState(prev => ({ ...prev, removalDebugUrl: null }))}
         imageUrl={removalState.removalDebugUrl}
-        prompt="Object removal debug view - showing where the removal was performed"
+        prompt="Vista de depuración de eliminación de objetos - mostrando dónde se realizó la eliminación"
       />
     </div>
   );

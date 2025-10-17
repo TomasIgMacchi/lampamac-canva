@@ -59,7 +59,7 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
     if (file) {
       const allowedTypes = ['image/jpeg', 'image/png'];
       if (!allowedTypes.includes(file.type)) {
-        setFileTypeError('For best results, please use PNG, JPG, or JPEG formats.');
+        setFileTypeError('Para mejores resultados, usá formatos PNG, JPG o JPEG.');
       } else {
         setFileTypeError(null);
       }
@@ -160,7 +160,7 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
           if (file && file.type.startsWith('image/')) {
               const allowedTypes = ['image/jpeg', 'image/png'];
               if (!allowedTypes.includes(file.type)) {
-                  setFileTypeError('For best results, please use PNG, JPG, or JPEG formats.');
+                  setFileTypeError('Para mejores resultados, usá formatos PNG, JPG o JPEG.');
               } else {
                   setFileTypeError(null);
               }
@@ -204,7 +204,7 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
             <img 
               ref={imgRef}
               src={imageUrl} 
-              alt={label || 'Uploaded Scene'} 
+              alt={label || 'Escena Subida'} 
               className="w-full h-full object-contain" 
             />
             <div 
@@ -251,9 +251,9 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
                         onDebugClick();
                     }}
                     className="absolute bottom-2 right-2 bg-black bg-opacity-60 text-white text-xs font-semibold px-3 py-1.5 rounded-md hover:bg-opacity-80 transition-all z-20 shadow-lg"
-                    aria-label="Show debug view"
+                    aria-label="Mostrar vista de depuración"
                 >
-                    Debug
+                    Depurar
                 </button>
             )}
             {showRemovalDebugButton && onRemovalDebugClick && (
@@ -263,9 +263,9 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
                         onRemovalDebugClick();
                     }}
                     className="absolute bottom-2 right-16 bg-red-600 bg-opacity-60 text-white text-xs font-semibold px-3 py-1.5 rounded-md hover:bg-opacity-80 transition-all z-20 shadow-lg"
-                    aria-label="Show removal debug view"
+                    aria-label="Mostrar vista de depuración de eliminación"
                 >
-                    Removal Debug
+                    Depurar Eliminación
                 </button>
             )}
           </>
@@ -276,12 +276,12 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
                 <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 text-red-500 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                 </svg>
-                <p>Click to remove objects</p>
+                <p>Hacé clic para eliminar objetos</p>
               </>
             ) : (
               <>
                 <UploadIcon />
-                <p>Click to upload or drag & drop</p>
+                <p>Hacé clic para subir o arrastrar y soltar</p>
               </>
             )}
           </div>

@@ -386,7 +386,7 @@ The output should ONLY be the final, composed image. Do not add any text or expl
   }
 
   console.error("Model response did not contain an image part.", response);
-  throw new Error("The AI model did not return an image. Please try again.");
+  throw new Error("El modelo de IA no devolvió una imagen. Por favor intentá de nuevo.");
 };
 
 /**
@@ -472,5 +472,5 @@ The output should ONLY be the edited image with the object removed. Do not add a
   }
 
   console.error("Model response did not contain an image part.", response);
-  throw new Error("The AI model did not return a modified image. Please try again.");
+  throw new Error("El modelo de IA no devolvió una imagen modificada. Por favor intentá de nuevo.");
 };
