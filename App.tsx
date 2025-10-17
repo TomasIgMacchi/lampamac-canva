@@ -4,8 +4,9 @@
 */
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
-import { generateCompositeImage } from './services/geminiService';
-import { Product } from './types';
+import { generateCompositeImage, removeObjectFromScene } from './services/geminiService';
+import { fetchProductBySKU, imageUrlToFile } from './services/productService';
+import { Product, ObjectRemovalState } from './types';
 import Header from './components/Header';
 import ImageUploader from './components/ImageUploader';
 import ObjectCard from './components/ObjectCard';
@@ -44,6 +45,15 @@ const loadingMessages = [
     "Assembling the final scene..."
 ];
 
+const removalMessages = [
+    "Analyzing the scene...",
+    "Identifying objects to remove...",
+    "Planning the removal process...",
+    "Generating background content...",
+    "Seamlessly integrating the changes...",
+    "Finalizing the edited scene..."
+];
+
 
 const App: React.FC = () => {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
@@ -52,10 +62,21 @@ const App: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
+  const [removalMessageIndex, setRemovalMessageIndex] = useState(0);
   const [persistedOrbPosition, setPersistedOrbPosition] = useState<{x: number, y: number} | null>(null);
   const [debugImageUrl, setDebugImageUrl] = useState<string | null>(null);
   const [debugPrompt, setDebugPrompt] = useState<string | null>(null);
   const [isDebugModalOpen, setIsDebugModalOpen] = useState(false);
+  const [isLoadingProduct, setIsLoadingProduct] = useState<boolean>(false);
+  
+  // Object removal state
+  const [removalState, setRemovalState] = useState<ObjectRemovalState>({
+    isRemoving: false,
+    removalPosition: null,
+    removalDescription: null,
+    removalDebugUrl: null
+  });
+  const [isRemovalMode, setIsRemovalMode] = useState<boolean>(false);
 
   // State for touch drag & drop
   const [isTouchDragging, setIsTouchDragging] = useState<boolean>(false);
@@ -150,6 +171,48 @@ const App: React.FC = () => {
     }
   }, [productImageFile, sceneImage, selectedProduct]);
 
+  const handleObjectRemove = useCallback(async (position: {x: number, y: number}, relativePosition: { xPercent: number; yPercent: number; }) => {
+    if (!sceneImage) {
+      setError('No scene image available for object removal.');
+      return;
+    }
+
+    setRemovalState(prev => ({
+      ...prev,
+      isRemoving: true,
+      removalPosition: position,
+      removalDescription: null,
+      removalDebugUrl: null
+    }));
+    setError(null);
+
+    try {
+      const { modifiedImageUrl, debugImageUrl } = await removeObjectFromScene(
+        sceneImage,
+        relativePosition,
+        removalState.removalDescription || undefined
+      );
+      
+      const newSceneFile = dataURLtoFile(modifiedImageUrl, `scene-with-removal-${Date.now()}.jpeg`);
+      setSceneImage(newSceneFile);
+      
+      setRemovalState(prev => ({
+        ...prev,
+        isRemoving: false,
+        removalDebugUrl: debugImageUrl
+      }));
+
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
+      setError(`Failed to remove object from scene. ${errorMessage}`);
+      console.error(err);
+      setRemovalState(prev => ({
+        ...prev,
+        isRemoving: false
+      }));
+    }
+  }, [sceneImage, removalState.removalDescription]);
+
 
   const handleReset = useCallback(() => {
     // Let useEffect handle URL revocation
@@ -161,6 +224,13 @@ const App: React.FC = () => {
     setPersistedOrbPosition(null);
     setDebugImageUrl(null);
     setDebugPrompt(null);
+    setRemovalState({
+      isRemoving: false,
+      removalPosition: null,
+      removalDescription: null,
+      removalDebugUrl: null
+    });
+    setIsRemovalMode(false);
   }, []);
 
   const handleChangeProduct = useCallback(() => {
@@ -177,6 +247,13 @@ const App: React.FC = () => {
     setPersistedOrbPosition(null);
     setDebugImageUrl(null);
     setDebugPrompt(null);
+    setRemovalState({
+      isRemoving: false,
+      removalPosition: null,
+      removalDescription: null,
+      removalDebugUrl: null
+    });
+    setIsRemovalMode(false);
   }, []);
 
   useEffect(() => {
@@ -207,6 +284,64 @@ const App: React.FC = () => {
         if (interval) clearInterval(interval);
     };
   }, [isLoading]);
+
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval> | undefined;
+    if (removalState.isRemoving) {
+        setRemovalMessageIndex(0); // Reset on start
+        interval = setInterval(() => {
+            setRemovalMessageIndex(prevIndex => (prevIndex + 1) % removalMessages.length);
+        }, 3000);
+    }
+    return () => {
+        if (interval) clearInterval(interval);
+    };
+  }, [removalState.isRemoving]);
+
+  // Fetch product from query parameter
+  useEffect(() => {
+    const loadProductFromSKU = async () => {
+      // Get SKU from query parameters
+      const urlParams = new URLSearchParams(window.location.search);
+      const sku = urlParams.get('sku');
+      
+      if (!sku) {
+        return; // No SKU provided, user will upload manually
+      }
+
+      setIsLoadingProduct(true);
+      setError(null);
+
+      try {
+        // Find product data from local JSON
+        const productData = await fetchProductBySKU(sku);
+        
+        // Fetch the image and convert it to a File object
+        const imageFile = await imageUrlToFile(
+          productData.imageUrl, 
+          `${productData.sku}.jpg`
+        );
+        
+        // Create product object
+        const product: Product = {
+          id: Date.now(),
+          name: productData.name,
+          imageUrl: URL.createObjectURL(imageFile),
+        };
+        
+        setProductImageFile(imageFile);
+        setSelectedProduct(product);
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'An unknown error occurred.';
+        setError(`Failed to load product: ${errorMessage}`);
+        console.error('Error loading product from SKU:', err);
+      } finally {
+        setIsLoadingProduct(false);
+      }
+    };
+
+    loadProductFromSKU();
+  }, []); // Run once on mount
 
   const handleTouchStart = (e: React.TouchEvent) => {
     if (!selectedProduct) return;
@@ -312,6 +447,15 @@ const App: React.FC = () => {
           </div>
         );
     }
+
+    if (isLoadingProduct) {
+      return (
+        <div className="text-center animate-fade-in">
+          <Spinner />
+          <p className="text-xl mt-4 text-zinc-600">Loading product...</p>
+        </div>
+      );
+    }
     
     if (!productImageFile || !sceneImage) {
       return (
@@ -392,24 +536,41 @@ const App: React.FC = () => {
                   id="scene-uploader" 
                   onFileSelect={setSceneImage} 
                   imageUrl={sceneImageUrl}
-                  isDropZone={!!sceneImage && !isLoading}
+                  isDropZone={!!sceneImage && !isLoading && !removalState.isRemoving && !isRemovalMode}
                   onProductDrop={handleProductDrop}
                   persistedOrbPosition={persistedOrbPosition}
-                  showDebugButton={!!debugImageUrl && !isLoading}
+                  showDebugButton={!!debugImageUrl && !isLoading && !removalState.isRemoving}
                   onDebugClick={() => setIsDebugModalOpen(true)}
                   isTouchHovering={isHoveringDropZone}
                   touchOrbPosition={touchOrbPosition}
+                  isRemovalMode={isRemovalMode}
+                  onObjectRemove={handleObjectRemove}
+                  removalPosition={removalState.removalPosition}
+                  showRemovalDebugButton={!!removalState.removalDebugUrl && !removalState.isRemoving}
+                  onRemovalDebugClick={() => setRemovalState(prev => ({ ...prev, removalDebugUrl: null }))}
               />
             </div>
             <div className="text-center mt-4">
-              <div className="h-5 flex items-center justify-center">
-                {sceneImage && !isLoading && (
-                  <button
-                      onClick={handleChangeScene}
-                      className="text-sm text-blue-600 hover:text-blue-800 font-semibold"
-                  >
-                      Change Scene
-                  </button>
+              <div className="h-5 flex items-center justify-center gap-4">
+                {sceneImage && !isLoading && !removalState.isRemoving && (
+                  <>
+                    <button
+                        onClick={() => setIsRemovalMode(!isRemovalMode)}
+                        className={`text-sm font-semibold transition-colors ${
+                          isRemovalMode 
+                            ? 'text-red-600 hover:text-red-800' 
+                            : 'text-zinc-600 hover:text-zinc-800'
+                        }`}
+                    >
+                        {isRemovalMode ? 'Exit Removal Mode' : 'Remove Objects'}
+                    </button>
+                    <button
+                        onClick={handleChangeScene}
+                        className="text-sm text-blue-600 hover:text-blue-800 font-semibold"
+                    >
+                        Change Scene
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -421,6 +582,15 @@ const App: React.FC = () => {
                 <Spinner />
                 <p className="text-xl mt-4 text-zinc-600 transition-opacity duration-500">{loadingMessages[loadingMessageIndex]}</p>
              </div>
+           ) : removalState.isRemoving ? (
+             <div className="animate-fade-in">
+                <Spinner />
+                <p className="text-xl mt-4 text-red-600 transition-opacity duration-500">{removalMessages[removalMessageIndex]}</p>
+             </div>
+           ) : isRemovalMode ? (
+             <p className="text-red-500 animate-fade-in">
+                Click on any object in the scene to remove it.
+             </p>
            ) : (
              <p className="text-zinc-500 animate-fade-in">
                 Drag the product onto a location in the scene, or simply click where you want it.
@@ -448,6 +618,12 @@ const App: React.FC = () => {
         onClose={() => setIsDebugModalOpen(false)}
         imageUrl={debugImageUrl}
         prompt={debugPrompt}
+      />
+      <DebugModal 
+        isOpen={!!removalState.removalDebugUrl && !removalState.isRemoving} 
+        onClose={() => setRemovalState(prev => ({ ...prev, removalDebugUrl: null }))}
+        imageUrl={removalState.removalDebugUrl}
+        prompt="Object removal debug view - showing where the removal was performed"
       />
     </div>
   );

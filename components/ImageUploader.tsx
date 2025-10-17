@@ -17,6 +17,12 @@ interface ImageUploaderProps {
   onDebugClick?: () => void;
   isTouchHovering?: boolean;
   touchOrbPosition?: { x: number; y: number } | null;
+  // Object removal props
+  isRemovalMode?: boolean;
+  onObjectRemove?: (position: {x: number, y: number}, relativePosition: { xPercent: number; yPercent: number; }) => void;
+  removalPosition?: { x: number; y: number } | null;
+  showRemovalDebugButton?: boolean;
+  onRemovalDebugClick?: () => void;
 }
 
 const UploadIcon: React.FC = () => (
@@ -32,7 +38,7 @@ const WarningIcon: React.FC = () => (
 );
 
 
-const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, label, onFileSelect, imageUrl, isDropZone = false, onProductDrop, persistedOrbPosition, showDebugButton, onDebugClick, isTouchHovering = false, touchOrbPosition = null }, ref) => {
+const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, label, onFileSelect, imageUrl, isDropZone = false, onProductDrop, persistedOrbPosition, showDebugButton, onDebugClick, isTouchHovering = false, touchOrbPosition = null, isRemovalMode = false, onObjectRemove, removalPosition = null, showRemovalDebugButton = false, onRemovalDebugClick }, ref) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const imgRef = useRef<HTMLImageElement>(null);
   const [isDraggingOver, setIsDraggingOver] = useState(false);
@@ -64,7 +70,7 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
   // A shared handler for both click and drop placements.
   const handlePlacement = useCallback((clientX: number, clientY: number, currentTarget: HTMLDivElement) => {
     const img = imgRef.current;
-    if (!img || !onProductDrop) return;
+    if (!img || (!onProductDrop && !onObjectRemove)) return;
 
     const containerRect = currentTarget.getBoundingClientRect();
     const { naturalWidth, naturalHeight } = img;
@@ -101,11 +107,19 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
     const xPercent = (imageX / renderedWidth) * 100;
     const yPercent = (imageY / renderedHeight) * 100;
 
-    onProductDrop({ x: pointX, y: pointY }, { xPercent, yPercent });
-  }, [onProductDrop]);
+    // Call the appropriate handler based on mode
+    if (isRemovalMode && onObjectRemove) {
+      onObjectRemove({ x: pointX, y: pointY }, { xPercent, yPercent });
+    } else if (onProductDrop) {
+      onProductDrop({ x: pointX, y: pointY }, { xPercent, yPercent });
+    }
+  }, [onProductDrop, onObjectRemove, isRemovalMode]);
 
   const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
-    if (isDropZone && onProductDrop) {
+    if (isRemovalMode && onObjectRemove) {
+      // If it's removal mode, a click should remove an object at that position.
+      handlePlacement(event.clientX, event.clientY, event.currentTarget);
+    } else if (isDropZone && onProductDrop) {
       // If it's a drop zone, a click should place the product.
       handlePlacement(event.clientX, event.clientY, event.currentTarget);
     } else {
@@ -157,10 +171,11 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
   
   const showHoverState = isDraggingOver || isTouchHovering;
   const currentOrbPosition = orbPosition || touchOrbPosition;
-  const isActionable = isDropZone || !imageUrl;
+  const isActionable = isDropZone || !imageUrl || isRemovalMode;
 
   const uploaderClasses = `w-full aspect-video bg-zinc-100 border-2 border-dashed rounded-lg flex items-center justify-center transition-all duration-300 relative overflow-hidden ${
       showHoverState ? 'border-blue-500 bg-blue-50 is-dragging-over'
+    : isRemovalMode ? 'border-red-400 cursor-crosshair'
     : isDropZone ? 'border-zinc-400 cursor-crosshair'
     : 'border-zinc-300 hover:border-blue-500 cursor-pointer'
   } ${!isActionable ? 'cursor-default' : ''}`;
@@ -211,6 +226,24 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
                     }}
                 ></div>
             )}
+            {removalPosition && (
+                <div 
+                    className="removal-marker" 
+                    style={{ 
+                        left: removalPosition.x, 
+                        top: removalPosition.y,
+                        opacity: 1,
+                        transform: 'translate(-50%, -50%) scale(1)',
+                        transition: 'none',
+                    }}
+                >
+                    <div className="w-6 h-6 border-2 border-red-500 bg-red-100 rounded-full flex items-center justify-center">
+                        <svg className="w-3 h-3 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </div>
+                </div>
+            )}
             {showDebugButton && onDebugClick && (
                 <button
                     onClick={(e) => {
@@ -223,11 +256,34 @@ const ImageUploader = forwardRef<HTMLImageElement, ImageUploaderProps>(({ id, la
                     Debug
                 </button>
             )}
+            {showRemovalDebugButton && onRemovalDebugClick && (
+                <button
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        onRemovalDebugClick();
+                    }}
+                    className="absolute bottom-2 right-16 bg-red-600 bg-opacity-60 text-white text-xs font-semibold px-3 py-1.5 rounded-md hover:bg-opacity-80 transition-all z-20 shadow-lg"
+                    aria-label="Show removal debug view"
+                >
+                    Removal Debug
+                </button>
+            )}
           </>
         ) : (
           <div className="text-center text-zinc-500 p-4">
-            <UploadIcon />
-            <p>Click to upload or drag & drop</p>
+            {isRemovalMode ? (
+              <>
+                <svg xmlns="http://www.w3.org/2000/svg" className="h-12 w-12 text-red-500 mx-auto mb-2" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+                <p>Click to remove objects</p>
+              </>
+            ) : (
+              <>
+                <UploadIcon />
+                <p>Click to upload or drag & drop</p>
+              </>
+            )}
           </div>
         )}
       </div>

@@ -388,3 +388,89 @@ The output should ONLY be the final, composed image. Do not add any text or expl
   console.error("Model response did not contain an image part.", response);
   throw new Error("The AI model did not return an image. Please try again.");
 };
+
+/**
+ * Removes objects from a scene image using AI-powered inpainting.
+ * @param sceneImage The scene image file to modify.
+ * @param position The relative x/y coordinates (0-100) where the object should be removed.
+ * @param objectDescription Optional description of what to remove.
+ * @returns A promise that resolves to the modified image data URL.
+ */
+export const removeObjectFromScene = async (
+  sceneImage: File,
+  position: { xPercent: number; yPercent: number; },
+  objectDescription?: string
+): Promise<{ modifiedImageUrl: string; debugImageUrl: string; }> => {
+  console.log('Starting object removal process...');
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY! });
+
+  // Get original scene dimensions for final cropping and correct marker placement
+  const { width: originalWidth, height: originalHeight } = await getImageDimensions(sceneImage);
+  
+  // Define standard dimension for model inputs
+  const MAX_DIMENSION = 1024;
+  
+  // STEP 1: Prepare image by resizing
+  console.log('Resizing scene image...');
+  const resizedSceneImage = await resizeImage(sceneImage, MAX_DIMENSION);
+
+  // STEP 2: Mark the resized scene image for analysis and debug view
+  console.log('Marking scene image for object removal...');
+  const markedSceneImage = await markImage(resizedSceneImage, position, { originalWidth, originalHeight });
+
+  // The debug image shows where the removal will happen
+  const debugImageUrl = await fileToDataUrl(markedSceneImage);
+
+  // STEP 3: Generate object removal prompt
+  const removalPrompt = `
+**Role:**
+You are a professional image editor specializing in object removal and inpainting. Your task is to remove the object at the marked location and seamlessly fill the area with appropriate background content.
+
+**Instructions:**
+- Remove the object/area indicated by the red marker
+- Fill the removed area with realistic background content that matches the surrounding environment
+- Maintain consistent lighting, shadows, textures, and perspective
+- Ensure the result looks natural and unedited
+- Preserve the overall composition and aesthetic of the scene
+- If removing an object, consider what should be visible behind it (walls, surfaces, other objects, etc.)
+
+**Context:**
+${objectDescription ? `The object to remove: ${objectDescription}` : 'Remove whatever object or element is at the marked location.'}
+
+The output should ONLY be the edited image with the object removed. Do not add any text or explanations.
+`;
+
+  // STEP 4: Generate modified image
+  console.log('Generating modified image with object removed...');
+  
+  const sceneImagePart = await fileToPart(resizedSceneImage);
+  const textPart = { text: removalPrompt };
+  
+  const response: GenerateContentResponse = await ai.models.generateContent({
+    model: 'gemini-2.5-flash-image',
+    contents: { parts: [sceneImagePart, textPart] },
+  });
+
+  console.log('Received removal response.');
+  
+  const imagePartFromResponse = response.candidates?.[0]?.content?.parts?.find(part => part.inlineData);
+
+  if (imagePartFromResponse?.inlineData) {
+    const { mimeType, data } = imagePartFromResponse.inlineData;
+    console.log(`Received modified image data (${mimeType}), length:`, data.length);
+    const generatedSquareImageUrl = `data:${mimeType};base64,${data}`;
+    
+    console.log('Cropping modified image to original aspect ratio...');
+    const modifiedImageUrl = await cropToOriginalAspectRatio(
+        generatedSquareImageUrl,
+        originalWidth,
+        originalHeight,
+        MAX_DIMENSION
+    );
+    
+    return { modifiedImageUrl, debugImageUrl };
+  }
+
+  console.error("Model response did not contain an image part.", response);
+  throw new Error("The AI model did not return a modified image. Please try again.");
+};

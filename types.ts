@@ -8,3 +8,10 @@ export interface Product {
   name: string;
   imageUrl: string;
 }
+
+export interface ObjectRemovalState {
+  isRemoving: boolean;
+  removalPosition: { xPercent: number; yPercent: number } | null;
+  removalDescription: string | null;
+  removalDebugUrl: string | null;
+}
